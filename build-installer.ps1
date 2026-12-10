@@ -35,14 +35,14 @@ try {
         throw "Inno Setup завершился с ошибкой."
     }
 
-    $setup = Join-Path $root "dist\ShiftsView-1.0.1-Setup.exe"
+    $setup = Join-Path $root "dist\ShiftsView-1.0.2-Setup.exe"
     if (-not (Test-Path $setup)) {
         throw "Установщик не создан: $setup"
     }
 
     $files = @(
-        "ShiftsView-1.0.1-Setup.exe",
-        "ShiftsView-1.0.1.zip",
+        "ShiftsView-1.0.2-Setup.exe",
+        "ShiftsView-1.0.2.zip",
         "ShiftsView.exe"
     )
     $lines = foreach ($name in $files) {

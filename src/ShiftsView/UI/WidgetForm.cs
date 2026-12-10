@@ -34,6 +34,10 @@ namespace ShiftsView.UI
         private readonly Font _captionFont = new Font("Segoe UI", 7.5f, FontStyle.Bold, GraphicsUnit.Point);
         private readonly Font _nameFont = new Font("Segoe UI", 14f, FontStyle.Bold, GraphicsUnit.Point);
         private readonly Font _nextFont = new Font("Segoe UI", 7.5f, FontStyle.Regular, GraphicsUnit.Point);
+        private readonly Font _shortStoreFont = new Font("Segoe UI", 8.5f, FontStyle.Bold, GraphicsUnit.Point);
+        private readonly Font _shortDateFont = new Font("Segoe UI", 7.5f, FontStyle.Regular, GraphicsUnit.Point);
+        private readonly Font _shortNameFont = new Font("Segoe UI", 12f, FontStyle.Bold, GraphicsUnit.Point);
+        private readonly Font _shortNextFont = new Font("Segoe UI", 7f, FontStyle.Regular, GraphicsUnit.Point);
         private readonly Font _errorFont = new Font("Segoe UI", 9.5f, FontStyle.Regular, GraphicsUnit.Point);
 
         private bool _dragging;
@@ -174,12 +178,7 @@ namespace ShiftsView.UI
             var window = _settings.Window;
             if (window.CustomPosition)
             {
-                _shortLayout = height < Scale(44);
-                if (!compact)
-                {
-                    height = Math.Max(height, ContentHeight(_shortLayout));
-                }
-
+                _shortLayout = !compact && ContentHeight(false) > height;
                 return ClampToVirtualScreen(new Rectangle(window.X, window.Y, width, height));
             }
 
@@ -189,10 +188,6 @@ namespace ShiftsView.UI
                 // Без режима «поверх всех» окно ставим над панелью задач.
                 _shortLayout = true;
                 height = Scale(38);
-                if (!compact)
-                {
-                    height = Math.Max(height, ContentHeight(true));
-                }
 
                 int y = taskbar.Edge == TaskbarEdge.Bottom
                     ? taskbar.Bounds.Top - height - Scale(5)
@@ -205,11 +200,7 @@ namespace ShiftsView.UI
             {
                 int taskbarHeight = taskbar.Bounds.Height;
                 height = Math.Max(Scale(30), taskbarHeight - Scale(2));
-                _shortLayout = height < Scale(44);
-                if (!compact)
-                {
-                    height = Math.Max(height, ContentHeight(_shortLayout));
-                }
+                _shortLayout = height < Scale(46) || (!compact && ContentHeight(false) > height);
 
                 int y = taskbar.Edge == TaskbarEdge.Bottom
                     ? taskbar.Bounds.Bottom - height - Scale(1)
@@ -226,11 +217,7 @@ namespace ShiftsView.UI
                 return new Rectangle(x, y, width, height);
             }
 
-            _shortLayout = false;
-            if (!compact)
-            {
-                height = Math.Max(height, ContentHeight(false));
-            }
+            _shortLayout = !compact && ContentHeight(false) > height;
 
             var work = Screen.PrimaryScreen.WorkingArea;
             return new Rectangle(
@@ -241,27 +228,32 @@ namespace ShiftsView.UI
         }
 
         /// <summary>
-        /// Высота, которая реально нужна тексту. Font.Height включает межстрочный
-        /// интервал, поэтому берём чуть меньше — иначе виджет без нужды становится
-        /// выше панели задач. При увеличенном системном шрифте высота подрастает.
+        /// Высота, которая реально нужна тексту в полном или компактном варианте.
+        /// Используется только для выбора варианта: сам виджет никогда не становится
+        /// выше панели задач.
         /// </summary>
         private int ContentHeight(bool shortLayout)
         {
             int padding = Scale(4);
-            int storeH = TextHeight(_storeFont, 14);
-            int dateH = TextHeight(_dateFont, 13);
-            int nameH = TextHeight(_nameFont, 21);
-            int nextH = TextHeight(_nextFont, 14);
+            Font storeFont = shortLayout ? _shortStoreFont : _storeFont;
+            Font dateFont = shortLayout ? _shortDateFont : _dateFont;
+            Font nameFont = shortLayout ? _shortNameFont : _nameFont;
+            Font nextFont = shortLayout ? _shortNextFont : _nextFont;
 
-            int storeTop = Scale(shortLayout ? 4 : 6);
-            int dateTop = storeTop + storeH + Scale(2);
+            int storeH = TextHeight(storeFont, shortLayout ? 10 : 14);
+            int dateH = TextHeight(dateFont, shortLayout ? 9 : 13);
+            int nameH = TextHeight(nameFont, shortLayout ? 16 : 21);
+            int nextH = TextHeight(nextFont, shortLayout ? 9 : 14);
+
+            int storeTop = Scale(shortLayout ? 1 : 6);
+            int dateTop = storeTop + storeH + Scale(shortLayout ? 1 : 2);
             int leftBottom = Math.Max(storeTop + storeH, dateTop + dateH);
 
             int rightBottom;
             if (shortLayout)
             {
-                int nameTop = Scale(2);
-                int nextTop = nameTop + nameH - Scale(2);
+                int nameTop = 0;
+                int nextTop = nameTop + nameH;
                 rightBottom = Math.Max(nameTop + nameH, nextTop + nextH);
             }
             else
@@ -419,20 +411,37 @@ namespace ShiftsView.UI
             bool shortLayout = _shortLayout;
             int leftWidth = Scale(142);
 
-            int storeH = TextHeight(_storeFont, 14);
-            int dateH = TextHeight(_dateFont, 13);
-            int storeTop = Scale(shortLayout ? 4 : 6);
-            int dateTop = storeTop + storeH + Scale(2);
+            Font storeFont = shortLayout ? _shortStoreFont : _storeFont;
+            Font dateFont = shortLayout ? _shortDateFont : _dateFont;
+            Font nameFont = shortLayout ? _shortNameFont : _nameFont;
+            Font nextFont = shortLayout ? _shortNextFont : _nextFont;
+
+            int storeH = TextHeight(storeFont, shortLayout ? 10 : 14);
+            int dateH = TextHeight(dateFont, shortLayout ? 9 : 13);
+            int nameH = TextHeight(nameFont, shortLayout ? 16 : 21);
+            int nextH = TextHeight(nextFont, shortLayout ? 9 : 14);
+
+            int storeTop = Scale(shortLayout ? 1 : 6);
+            int dateTop = storeTop + storeH + Scale(shortLayout ? 1 : 2);
+            int nameTop = shortLayout ? 0 : Math.Max(0, TextHeight(_captionFont, 12) - Scale(3));
+            int nextTop = nameTop + nameH - (shortLayout ? 0 : Scale(2));
+
+            if (shortLayout)
+            {
+                int bottom = Math.Max(storeTop + storeH,
+                    Math.Max(dateTop + dateH, nextTop + nextH));
+                int offset = Math.Max(0, (Height - bottom) / 2);
+                storeTop += offset;
+                dateTop += offset;
+                nameTop += offset;
+                nextTop += offset;
+            }
+
             var storeRect = new Rectangle(textLeft, storeTop, leftWidth, storeH);
             var dateRect = new Rectangle(textLeft, dateTop, leftWidth, dateH);
 
             int captionH = TextHeight(_captionFont, 12);
-            int nameH = TextHeight(_nameFont, 21);
-            int nextH = TextHeight(_nextFont, 14);
-            int nameTop = shortLayout ? Scale(2) : Math.Max(0, captionH - Scale(3));
-            int nextTop = nameTop + nameH - Scale(2);
-
-            int captionLeft = storeRect.Right + Scale(10);
+            int captionLeft = textLeft + leftWidth + Scale(10);
             var captionRect = new Rectangle(captionLeft, 0,
                 rightEdge - captionLeft, captionH);
             var nameRect = new Rectangle(captionLeft, nameTop, captionRect.Width, nameH);
@@ -440,8 +449,8 @@ namespace ShiftsView.UI
 
             var storeFlags = TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix |
                              TextFormatFlags.EndEllipsis | TextFormatFlags.SingleLine;
-            TextRenderer.DrawText(graphics, shift.StoreName, _storeFont, storeRect, palette.Text, storeFlags);
-            TextRenderer.DrawText(graphics, RussianDate.FormatRange(shift.Start, shift.End), _dateFont,
+            TextRenderer.DrawText(graphics, shift.StoreName, storeFont, storeRect, palette.Text, storeFlags);
+            TextRenderer.DrawText(graphics, RussianDate.FormatRange(shift.Start, shift.End), dateFont,
                 dateRect, palette.Muted, storeFlags);
 
             var captionFlags = TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix |
@@ -454,9 +463,9 @@ namespace ShiftsView.UI
 
             var nameFlags = TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix |
                             TextFormatFlags.EndEllipsis | TextFormatFlags.SingleLine;
-            TextRenderer.DrawText(graphics, shift.Seller, _nameFont, nameRect, palette.Text, nameFlags);
+            TextRenderer.DrawText(graphics, shift.Seller, nameFont, nameRect, palette.Text, nameFlags);
 
-            TextRenderer.DrawText(graphics, BuildNextText(shift), _nextFont, nextRect,
+            TextRenderer.DrawText(graphics, BuildNextText(shift), nextFont, nextRect,
                 palette.Muted, storeFlags);
         }
 
@@ -782,6 +791,10 @@ namespace ShiftsView.UI
                 _captionFont.Dispose();
                 _nameFont.Dispose();
                 _nextFont.Dispose();
+                _shortStoreFont.Dispose();
+                _shortDateFont.Dispose();
+                _shortNameFont.Dispose();
+                _shortNextFont.Dispose();
                 _errorFont.Dispose();
             }
 

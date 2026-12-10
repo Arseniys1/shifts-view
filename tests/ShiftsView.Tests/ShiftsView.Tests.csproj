@@ -1,0 +1,20 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <AssemblyName>ShiftsView.Tests</AssemblyName>
+    <RootNamespace>ShiftsView.Tests</RootNamespace>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="..\..\src\ShiftsView\Model\AppSettings.cs" Link="Model\AppSettings.cs" />
+    <Compile Include="..\..\src\ShiftsView\Model\ScheduleEngine.cs" Link="Model\ScheduleEngine.cs" />
+    <Compile Include="..\..\src\ShiftsView\Model\RussianDate.cs" Link="Model\RussianDate.cs" />
+    <Compile Include="..\..\src\ShiftsView\Model\SettingsStore.cs" Link="Model\SettingsStore.cs" />
+    <Compile Include="..\..\src\ShiftsView\Model\SettingsValidator.cs" Link="Model\SettingsValidator.cs" />
+  </ItemGroup>
+
+</Project>

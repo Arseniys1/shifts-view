@@ -1,0 +1,9 @@
+# Сборка
+bin/
+obj/
+.vs/
+TestResults/
+
+# Локальные файлы
+*.user
+*.suo

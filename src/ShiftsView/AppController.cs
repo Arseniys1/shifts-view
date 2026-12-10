@@ -28,7 +28,6 @@ namespace ShiftsView
             _widget = new WidgetForm(_settings);
             _widget.ShowSettingsRequested += (sender, args) => ShowSettings();
             _widget.ShowScheduleRequested += (sender, args) => ShowSchedule();
-            _widget.PositionChanged += WidgetOnPositionChanged;
             _widget.ScheduleChanged += (sender, args) => UpdateTrayText();
 
             _menu = BuildMenu();
@@ -385,15 +384,6 @@ namespace ShiftsView
                 Logger.Error("Не удалось изменить автозапуск.", ex);
                 MessageBox.Show("Не удалось изменить автозапуск:" + Environment.NewLine + ex.Message,
                     "Смены", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-            }
-        }
-
-        private void WidgetOnPositionChanged(object sender, EventArgs e)
-        {
-            string error;
-            if (!_store.Save(_settings, out error))
-            {
-                Logger.Error("Не удалось сохранить позицию окна: " + error, null);
             }
         }
 

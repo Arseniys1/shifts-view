@@ -30,7 +30,7 @@ try {
     Copy-Item (Join-Path $root 'README.md') $dist -Force
     Copy-Item (Join-Path $root 'docs') $dist -Recurse -Force
 
-    $zip = Join-Path $dist 'ShiftsView-1.0.2.zip'
+    $zip = Join-Path $dist 'ShiftsView-1.0.3.zip'
     if (Test-Path $zip) {
         Remove-Item $zip -Force
     }

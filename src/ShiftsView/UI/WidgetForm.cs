@@ -40,11 +40,9 @@ namespace ShiftsView.UI
         private readonly Font _shortNextFont = new Font("Segoe UI", 7f, FontStyle.Regular, GraphicsUnit.Point);
         private readonly Font _errorFont = new Font("Segoe UI", 9.5f, FontStyle.Regular, GraphicsUnit.Point);
 
-        private bool _dragging;
-        private bool _moved;
-        private Point _cursorStart;
-        private Point _formStart;
         private bool _hover;
+        private Point _mouseDownPoint;
+        private bool _mouseMoved;
         private int _dpi = 96;
         private bool _shortLayout;
 
@@ -77,8 +75,6 @@ namespace ShiftsView.UI
         public event EventHandler ShowSettingsRequested;
 
         public event EventHandler ShowScheduleRequested;
-
-        public event EventHandler PositionChanged;
 
         public event EventHandler ScheduleChanged;
 
@@ -174,13 +170,6 @@ namespace ShiftsView.UI
             bool compact = _settings.Window.Compact;
             int width = Scale(compact ? 272 : 448);
             int height = Scale(46);
-
-            var window = _settings.Window;
-            if (window.CustomPosition)
-            {
-                _shortLayout = !compact && ContentHeight(false) > height;
-                return ClampToVirtualScreen(new Rectangle(window.X, window.Y, width, height));
-            }
 
             var taskbar = NativeMethods.GetTaskbar();
             if (taskbar.IsVisible && taskbar.IsHorizontal && !TopMost)
@@ -531,10 +520,7 @@ namespace ShiftsView.UI
                 return;
             }
 
-            if (!_settings.Window.CustomPosition)
-            {
-                Relayout();
-            }
+            Relayout();
         }
 
         private void TopMostTimerOnTick(object sender, EventArgs e)
@@ -605,70 +591,33 @@ namespace ShiftsView.UI
             base.OnMouseDown(e);
             if (e.Button == MouseButtons.Left)
             {
-                _dragging = true;
-                _moved = false;
-                _cursorStart = Cursor.Position;
-                _formStart = Location;
-                Capture = true;
+                _mouseDownPoint = e.Location;
+                _mouseMoved = false;
             }
         }
 
         protected override void OnMouseMove(MouseEventArgs e)
         {
             base.OnMouseMove(e);
-            if (!_dragging)
+            if (e.Button == MouseButtons.Left && !_mouseMoved &&
+                (Math.Abs(e.X - _mouseDownPoint.X) > 4 || Math.Abs(e.Y - _mouseDownPoint.Y) > 4))
             {
-                return;
-            }
-
-            var position = Cursor.Position;
-            int dx = position.X - _cursorStart.X;
-            int dy = position.Y - _cursorStart.Y;
-            if (!_moved && (Math.Abs(dx) > 5 || Math.Abs(dy) > 5))
-            {
-                _moved = true;
-            }
-
-            if (_moved)
-            {
-                Location = new Point(_formStart.X + dx, _formStart.Y + dy);
+                _mouseMoved = true;
             }
         }
 
         protected override void OnMouseUp(MouseEventArgs e)
         {
             base.OnMouseUp(e);
-            if (!_dragging)
+            if (e.Button != MouseButtons.Left || _mouseMoved)
             {
                 return;
             }
 
-            _dragging = false;
-            Capture = false;
-            if (!_moved)
+            var scheduleHandler = ShowScheduleRequested;
+            if (scheduleHandler != null)
             {
-                var scheduleHandler = ShowScheduleRequested;
-                if (scheduleHandler != null)
-                {
-                    scheduleHandler(this, EventArgs.Empty);
-                }
-                return;
-            }
-
-            _settings.Window.CustomPosition = true;
-            _settings.Window.X = Left;
-            _settings.Window.Y = Top;
-
-            // Если панель задач ушла в системную Z-полосу, не даём утащить
-            // виджет под неё.
-            Relayout();
-            _settings.Window.X = Left;
-            _settings.Window.Y = Top;
-
-            var handler = PositionChanged;
-            if (handler != null)
-            {
-                handler(this, EventArgs.Empty);
+                scheduleHandler(this, EventArgs.Empty);
             }
         }
 

@@ -52,7 +52,6 @@ namespace ShiftsView.UI
         private CheckBox _topMost;
         private CheckBox _autoStart;
         private ComboBox _theme;
-        private Button _resetPosition;
 
         private readonly Font _gridFont = new Font("Segoe UI", 8.5f, FontStyle.Regular, GraphicsUnit.Point);
         private readonly Font _gridBoldFont = new Font("Segoe UI", 8.5f, FontStyle.Bold, GraphicsUnit.Point);
@@ -497,20 +496,10 @@ namespace ShiftsView.UI
             }, 0, 0);
             themeRow.Controls.Add(_theme, 1, 0);
 
-            _resetPosition = MakeButton("Вернуть на место", (sender, args) =>
-            {
-                _draft.Window.CustomPosition = false;
-                _draft.Window.X = -1;
-                _draft.Window.Y = -1;
-                SetStatus("Позиция окна будет сброшена после сохранения.", false);
-            });
-            _resetPosition.AutoSize = true;
-            _resetPosition.Margin = new Padding(0, 0, 0, 4);
-
             var windowHint = new Label
             {
-                Text = "Окно можно перетащить мышью в любое место панели задач. Если панель задач " +
-                       "скрыта автоматически, окно появится в правом нижнем углу экрана.",
+                Text = "Виджет автоматически стоит на панели задач и не перетаскивается. " +
+                       "Если панель задач скрыта автоматически, окно появится в правом нижнем углу экрана.",
                 AutoSize = true,
                 ForeColor = MutedColor,
                 Dock = DockStyle.Top,
@@ -523,17 +512,16 @@ namespace ShiftsView.UI
                 Dock = DockStyle.Top,
                 AutoSize = true,
                 ColumnCount = 1,
-                RowCount = 5
+                RowCount = 4
             };
-            for (int i = 0; i < 5; i++)
+            for (int i = 0; i < 4; i++)
             {
                 windowInner.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             }
             windowInner.Controls.Add(_compact, 0, 0);
             windowInner.Controls.Add(_topMost, 0, 1);
             windowInner.Controls.Add(themeRow, 0, 2);
-            windowInner.Controls.Add(_resetPosition, 0, 3);
-            windowInner.Controls.Add(windowHint, 0, 4);
+            windowInner.Controls.Add(windowHint, 0, 3);
 
             var windowGroup = new GroupBox
             {

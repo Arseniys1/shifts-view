@@ -391,7 +391,7 @@ namespace ShiftsView.UI
                 Margin = new Padding(0, 0, 0, 8)
             };
 
-            _preview = new DataGridView
+            _preview = new ReadOnlyGridView
             {
                 Dock = DockStyle.Fill,
                 AllowUserToAddRows = false,
@@ -1140,6 +1140,10 @@ namespace ShiftsView.UI
                 _preview.DefaultCellStyle.BackColor = palette.Surface;
                 _preview.ColumnHeadersDefaultCellStyle.BackColor = palette.GridHeader;
                 _preview.ColumnHeadersDefaultCellStyle.ForeColor = palette.Muted;
+                _preview.ColumnHeadersDefaultCellStyle.SelectionBackColor = palette.GridHeader;
+                _preview.ColumnHeadersDefaultCellStyle.SelectionForeColor = palette.Text;
+                _preview.DefaultCellStyle.SelectionBackColor = palette.Surface;
+                _preview.DefaultCellStyle.SelectionForeColor = palette.Text;
                 _preview.ColumnHeadersDefaultCellStyle.Font = _gridHeaderFont;
 
                 var dateColumn = new DataGridViewTextBoxColumn
@@ -1154,6 +1158,8 @@ namespace ShiftsView.UI
                 };
                 dateColumn.HeaderCell.Style.BackColor = palette.GridHeader;
                 dateColumn.HeaderCell.Style.ForeColor = palette.Muted;
+                dateColumn.HeaderCell.Style.SelectionBackColor = palette.GridHeader;
+                dateColumn.HeaderCell.Style.SelectionForeColor = palette.Muted;
                 dateColumn.HeaderCell.Style.Font = _gridBoldFont;
                 dateColumn.DefaultCellStyle.BackColor = palette.GridHeader;
                 dateColumn.DefaultCellStyle.ForeColor = palette.Muted;
@@ -1176,6 +1182,8 @@ namespace ShiftsView.UI
                     column.HeaderCell.Style.Font = _gridBoldFont;
                     column.HeaderCell.Style.BackColor = palette.GridHeader;
                     column.HeaderCell.Style.ForeColor = palette.Text;
+                    column.HeaderCell.Style.SelectionBackColor = palette.GridHeader;
+                    column.HeaderCell.Style.SelectionForeColor = palette.Text;
                     _preview.Columns.Add(column);
                 }
 
@@ -1194,6 +1202,8 @@ namespace ShiftsView.UI
                         ? Blend(palette.TodayCell, palette.Surface, 0.25)
                         : palette.GridHeader;
                     dateCell.Style.ForeColor = isToday ? palette.Text : palette.Muted;
+                    dateCell.Style.SelectionBackColor = dateCell.Style.BackColor;
+                    dateCell.Style.SelectionForeColor = dateCell.Style.ForeColor;
 
                     for (int i = 0; i < snapshot.Stores.Count; i++)
                     {
@@ -1203,6 +1213,8 @@ namespace ShiftsView.UI
                         cell.Value = shift.HasSeller ? shift.Seller : "—";
                         cell.Style.ForeColor = shift.HasSeller ? palette.Text : palette.Caption;
                         cell.Style.BackColor = isToday ? palette.TodayCell : rowBack;
+                        cell.Style.SelectionBackColor = cell.Style.BackColor;
+                        cell.Style.SelectionForeColor = cell.Style.ForeColor;
                     }
                 }
 

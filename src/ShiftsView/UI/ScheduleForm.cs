@@ -14,7 +14,7 @@ namespace ShiftsView.UI
         private static readonly Color MutedColor = ColorTranslator.FromHtml("#475569");
 
         private AppSettings _settings;
-        private DataGridView _grid;
+        private ReadOnlyGridView _grid;
         private Label _subtitle;
         private Label _summary;
         private DateTime _lastDate = DateTime.Today;
@@ -94,7 +94,7 @@ namespace ShiftsView.UI
 
             var subtitleOnDark = _subtitle;
 
-            _grid = new DataGridView
+            _grid = new ReadOnlyGridView
             {
                 Dock = DockStyle.Fill,
                 AllowUserToAddRows = false,
@@ -260,6 +260,8 @@ namespace ShiftsView.UI
                         ? Blend(palette.TodayCell, palette.Surface, 0.25)
                         : palette.GridHeader;
                     dateCell.Style.ForeColor = isToday ? palette.Text : palette.Muted;
+                    dateCell.Style.SelectionBackColor = dateCell.Style.BackColor;
+                    dateCell.Style.SelectionForeColor = dateCell.Style.ForeColor;
 
                     for (int i = 0; i < settings.Stores.Count; i++)
                     {
@@ -269,6 +271,8 @@ namespace ShiftsView.UI
                         cell.Value = shift.HasSeller ? shift.Seller : "—";
                         cell.Style.ForeColor = shift.HasSeller ? palette.Text : palette.Caption;
                         cell.Style.BackColor = isToday ? palette.TodayCell : rowBack;
+                        cell.Style.SelectionBackColor = cell.Style.BackColor;
+                        cell.Style.SelectionForeColor = cell.Style.ForeColor;
                     }
                 }
 

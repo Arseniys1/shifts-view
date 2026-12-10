@@ -11,7 +11,7 @@ namespace ShiftsView.UI
     /// <summary>Отдельное окно с графиком работы продавцов (без редактирования).</summary>
     public sealed class ScheduleForm : Form
     {
-        private static readonly Color MutedColor = ColorTranslator.FromHtml("#64748B");
+        private static readonly Color MutedColor = ColorTranslator.FromHtml("#475569");
 
         private AppSettings _settings;
         private DataGridView _grid;

@@ -13,7 +13,7 @@ namespace ShiftsView.UI
     /// <summary>Окно настроек: точки, продавцы, график, вид виджета, автозапуск.</summary>
     public sealed class SettingsForm : Form
     {
-        private static readonly Color MutedColor = ColorTranslator.FromHtml("#64748B");
+        private static readonly Color MutedColor = ColorTranslator.FromHtml("#475569");
         private static readonly Color ErrorColor = ColorTranslator.FromHtml("#B91C1C");
         private static readonly Color PageColor = Color.White;
 

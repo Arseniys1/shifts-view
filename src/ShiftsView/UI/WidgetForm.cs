@@ -31,9 +31,9 @@ namespace ShiftsView.UI
         private readonly Font _badgeFont = new Font("Segoe UI", 11.5f, FontStyle.Bold, GraphicsUnit.Point);
         private readonly Font _storeFont = new Font("Segoe UI", 9.5f, FontStyle.Bold, GraphicsUnit.Point);
         private readonly Font _dateFont = new Font("Segoe UI", 8f, FontStyle.Regular, GraphicsUnit.Point);
-        private readonly Font _captionFont = new Font("Segoe UI", 6.75f, FontStyle.Regular, GraphicsUnit.Point);
+        private readonly Font _captionFont = new Font("Segoe UI", 7.5f, FontStyle.Bold, GraphicsUnit.Point);
         private readonly Font _nameFont = new Font("Segoe UI", 14f, FontStyle.Bold, GraphicsUnit.Point);
-        private readonly Font _nextFont = new Font("Segoe UI", 7f, FontStyle.Regular, GraphicsUnit.Point);
+        private readonly Font _nextFont = new Font("Segoe UI", 7.5f, FontStyle.Regular, GraphicsUnit.Point);
         private readonly Font _errorFont = new Font("Segoe UI", 9.5f, FontStyle.Regular, GraphicsUnit.Point);
 
         private bool _dragging;
@@ -366,7 +366,8 @@ namespace ShiftsView.UI
             else
             {
                 DrawFull(graphics, palette, shift, textLeft, rightEdge);
-            }        }
+            }
+        }
 
         private void DrawFull(Graphics graphics, Palette palette, StoreShift shift, int textLeft, int rightEdge)
         {
@@ -374,12 +375,12 @@ namespace ShiftsView.UI
             int leftWidth = Scale(142);
             var storeRect = new Rectangle(textLeft, Scale(shortLayout ? 4 : 6), leftWidth, Scale(14));
             var dateRect = new Rectangle(textLeft, Scale(shortLayout ? 21 : 22), leftWidth, Scale(13));
-            var captionRect = new Rectangle(storeRect.Right + Scale(10), Scale(1),
-                rightEdge - storeRect.Right - Scale(10), Scale(10));
-            var nameRect = new Rectangle(captionRect.Left, Scale(shortLayout ? 3 : 9),
-                captionRect.Width, Scale(shortLayout ? 21 : 21));
-            var nextRect = new Rectangle(captionRect.Left, Scale(shortLayout ? 24 : 29),
-                captionRect.Width, Scale(13));
+            var captionRect = new Rectangle(storeRect.Right + Scale(10), 0,
+                rightEdge - storeRect.Right - Scale(10), Scale(15));
+            var nameRect = new Rectangle(captionRect.Left, Scale(shortLayout ? 2 : 9),
+                captionRect.Width, Scale(21));
+            var nextRect = new Rectangle(captionRect.Left, Scale(shortLayout ? 21 : 28),
+                captionRect.Width, Scale(15));
 
             var storeFlags = TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix |
                              TextFormatFlags.EndEllipsis | TextFormatFlags.SingleLine;
@@ -392,7 +393,7 @@ namespace ShiftsView.UI
             if (!shortLayout)
             {
                 TextRenderer.DrawText(graphics, "открывать смену под", _captionFont, captionRect,
-                    palette.Caption, captionFlags);
+                    palette.Muted, captionFlags);
             }
 
             var nameFlags = TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix |
@@ -408,7 +409,7 @@ namespace ShiftsView.UI
             bool shortLayout = Height < Scale(44);
             int width = rightEdge - textLeft;
             var nameRect = new Rectangle(textLeft, Scale(shortLayout ? 1 : 5), width, Scale(25));
-            var infoRect = new Rectangle(textLeft, Scale(shortLayout ? 23 : 29), width, Scale(13));
+            var infoRect = new Rectangle(textLeft, Scale(shortLayout ? 21 : 28), width, Scale(15));
 
             var flags = TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix |
                         TextFormatFlags.EndEllipsis | TextFormatFlags.SingleLine;

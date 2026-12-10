@@ -17,6 +17,7 @@ namespace ShiftsView.Tests
             Run("Пример из задачи: 12–13 декабря", TestExampleSecondBlock);
             Run("Цикл повторяется через 4 дня", TestCycleRepeats);
             Run("Смена длиной 3 дня", TestThreeDayBlocks);
+            Run("Переход через Новый год", TestYearBoundary);
             Run("Дата до начала графика", TestBeforeCycleStart);
             Run("Один продавец в очереди", TestSingleSeller);
             Run("Будущие смены", TestUpcoming);
@@ -74,6 +75,25 @@ namespace ShiftsView.Tests
             Equal("Лебедева", ScheduleEngine.ShiftFor(settings, settings.Stores[0], new DateTime(2026, 12, 13)).Seller,
                 "13.12 вторая смена");
             Equal(new DateTime(2026, 12, 13), ScheduleEngine.BlockStart(settings, new DateTime(2026, 12, 15)), "начало блока");
+        }
+
+        private static void TestYearBoundary()
+        {
+            var settings = ExampleSettings(new DateTime(2026, 12, 31));
+
+            var januaryFirst = ScheduleEngine.ShiftFor(settings, settings.Stores[0], new DateTime(2027, 1, 1));
+            Equal("Климова", januaryFirst.Seller, "1 января — ещё смена, начавшаяся в декабре");
+            Equal(new DateTime(2026, 12, 31), januaryFirst.Start, "смена началась 31 декабря");
+            Equal(new DateTime(2027, 1, 2), januaryFirst.End, "смена закончилась 2 января");
+            Equal("31 дек – 1 янв", RussianDate.FormatRange(januaryFirst.Start, januaryFirst.End),
+                "диапазон через Новый год");
+
+            var januarySecond = ScheduleEngine.ShiftFor(settings, settings.Stores[0], new DateTime(2027, 1, 2));
+            Equal("Лебедева", januarySecond.Seller, "2 января — следующая смена");
+            Equal(new DateTime(2027, 1, 2), januarySecond.Start, "начало следующей смены");
+
+            var secondStore = ScheduleEngine.ShiftFor(settings, settings.Stores[1], new DateTime(2027, 1, 1));
+            Equal("Лебедева", secondStore.Seller, "1 января, точка С");
         }
 
         private static void TestBeforeCycleStart()

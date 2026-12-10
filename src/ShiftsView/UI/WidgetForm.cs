@@ -42,6 +42,7 @@ namespace ShiftsView.UI
         private Point _formStart;
         private bool _hover;
         private int _dpi = 96;
+        private bool _shortLayout;
 
         public WidgetForm(AppSettings settings)
         {
@@ -173,6 +174,12 @@ namespace ShiftsView.UI
             var window = _settings.Window;
             if (window.CustomPosition)
             {
+                _shortLayout = height < Scale(44);
+                if (!compact)
+                {
+                    height = Math.Max(height, ContentHeight(_shortLayout));
+                }
+
                 return ClampToVirtualScreen(new Rectangle(window.X, window.Y, width, height));
             }
 
@@ -180,18 +187,29 @@ namespace ShiftsView.UI
             if (taskbar.IsVisible && taskbar.IsHorizontal && !TopMost)
             {
                 // Без режима «поверх всех» окно ставим над панелью задач.
-                int aboveHeight = Scale(38);
+                _shortLayout = true;
+                height = Scale(38);
+                if (!compact)
+                {
+                    height = Math.Max(height, ContentHeight(true));
+                }
+
                 int y = taskbar.Edge == TaskbarEdge.Bottom
-                    ? taskbar.Bounds.Top - aboveHeight - Scale(5)
+                    ? taskbar.Bounds.Top - height - Scale(5)
                     : taskbar.Bounds.Bottom + Scale(5);
                 int x = taskbar.Bounds.Right - width - Scale(12);
-                return ClampToVirtualScreen(new Rectangle(x, y, width, aboveHeight));
+                return ClampToVirtualScreen(new Rectangle(x, y, width, height));
             }
 
             if (taskbar.IsVisible && taskbar.IsHorizontal)
             {
                 int taskbarHeight = taskbar.Bounds.Height;
                 height = Math.Max(Scale(30), taskbarHeight - Scale(2));
+                _shortLayout = height < Scale(44);
+                if (!compact)
+                {
+                    height = Math.Max(height, ContentHeight(_shortLayout));
+                }
 
                 int y = taskbar.Edge == TaskbarEdge.Bottom
                     ? taskbar.Bounds.Bottom - height - Scale(1)
@@ -208,12 +226,58 @@ namespace ShiftsView.UI
                 return new Rectangle(x, y, width, height);
             }
 
+            _shortLayout = false;
+            if (!compact)
+            {
+                height = Math.Max(height, ContentHeight(false));
+            }
+
             var work = Screen.PrimaryScreen.WorkingArea;
             return new Rectangle(
                 work.Right - width - Scale(12),
                 work.Bottom - height - Scale(12),
                 width,
                 height);
+        }
+
+        /// <summary>
+        /// Высота, которая реально нужна тексту. Font.Height включает межстрочный
+        /// интервал, поэтому берём чуть меньше — иначе виджет без нужды становится
+        /// выше панели задач. При увеличенном системном шрифте высота подрастает.
+        /// </summary>
+        private int ContentHeight(bool shortLayout)
+        {
+            int padding = Scale(4);
+            int storeH = TextHeight(_storeFont, 14);
+            int dateH = TextHeight(_dateFont, 13);
+            int nameH = TextHeight(_nameFont, 21);
+            int nextH = TextHeight(_nextFont, 14);
+
+            int storeTop = Scale(shortLayout ? 4 : 6);
+            int dateTop = storeTop + storeH + Scale(2);
+            int leftBottom = Math.Max(storeTop + storeH, dateTop + dateH);
+
+            int rightBottom;
+            if (shortLayout)
+            {
+                int nameTop = Scale(2);
+                int nextTop = nameTop + nameH - Scale(2);
+                rightBottom = Math.Max(nameTop + nameH, nextTop + nextH);
+            }
+            else
+            {
+                int captionH = TextHeight(_captionFont, 12);
+                int nameTop = Math.Max(0, captionH - Scale(3));
+                int nextTop = nameTop + nameH - Scale(2);
+                rightBottom = Math.Max(captionH, Math.Max(nameTop + nameH, nextTop + nextH));
+            }
+
+            return Math.Max(leftBottom, rightBottom) + padding;
+        }
+
+        private int TextHeight(Font font, int designHeight)
+        {
+            return Math.Max(Scale(designHeight), (int)Math.Ceiling(font.Height * 0.84f));
         }
 
         private static Rectangle ClampToVirtualScreen(Rectangle bounds)
@@ -352,16 +416,27 @@ namespace ShiftsView.UI
 
         private void DrawFull(Graphics graphics, Palette palette, StoreShift shift, int textLeft, int rightEdge)
         {
-            bool shortLayout = Height < Scale(44);
+            bool shortLayout = _shortLayout;
             int leftWidth = Scale(142);
-            var storeRect = new Rectangle(textLeft, Scale(shortLayout ? 4 : 6), leftWidth, Scale(14));
-            var dateRect = new Rectangle(textLeft, Scale(shortLayout ? 21 : 22), leftWidth, Scale(13));
-            var captionRect = new Rectangle(storeRect.Right + Scale(10), 0,
-                rightEdge - storeRect.Right - Scale(10), Scale(15));
-            var nameRect = new Rectangle(captionRect.Left, Scale(shortLayout ? 2 : 9),
-                captionRect.Width, Scale(21));
-            var nextRect = new Rectangle(captionRect.Left, Scale(shortLayout ? 21 : 28),
-                captionRect.Width, Scale(15));
+
+            int storeH = TextHeight(_storeFont, 14);
+            int dateH = TextHeight(_dateFont, 13);
+            int storeTop = Scale(shortLayout ? 4 : 6);
+            int dateTop = storeTop + storeH + Scale(2);
+            var storeRect = new Rectangle(textLeft, storeTop, leftWidth, storeH);
+            var dateRect = new Rectangle(textLeft, dateTop, leftWidth, dateH);
+
+            int captionH = TextHeight(_captionFont, 12);
+            int nameH = TextHeight(_nameFont, 21);
+            int nextH = TextHeight(_nextFont, 14);
+            int nameTop = shortLayout ? Scale(2) : Math.Max(0, captionH - Scale(3));
+            int nextTop = nameTop + nameH - Scale(2);
+
+            int captionLeft = storeRect.Right + Scale(10);
+            var captionRect = new Rectangle(captionLeft, 0,
+                rightEdge - captionLeft, captionH);
+            var nameRect = new Rectangle(captionLeft, nameTop, captionRect.Width, nameH);
+            var nextRect = new Rectangle(captionLeft, nextTop, captionRect.Width, nextH);
 
             var storeFlags = TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix |
                              TextFormatFlags.EndEllipsis | TextFormatFlags.SingleLine;
@@ -407,7 +482,7 @@ namespace ShiftsView.UI
             var hintRect = new Rectangle(Scale(12), Scale(24), Width - Scale(24), Scale(15));
             string title = store == null ? "Нет настроек" : "Нет продавца в точке «" + store.Name + "»";
             TextRenderer.DrawText(graphics, title, _errorFont, titleRect, ColorTranslator.FromHtml("#B91C1C"), flags);
-            TextRenderer.DrawText(graphics, "Двойной щелчок — открыть настройки", _dateFont,
+            TextRenderer.DrawText(graphics, "Правый щелчок — меню и настройки", _dateFont,
                 hintRect, _palette.Muted, flags);
         }
 

@@ -1,5 +1,5 @@
 ﻿#define MyAppName "Смены"
-#define MyAppVersion "1.0.0"
+#define MyAppVersion "1.0.1"
 #define MyAppPublisher "Arseniys1"
 #define MyAppURL "https://github.com/Arseniys1/shifts-view"
 #define MyAppExeName "ShiftsView.exe"
@@ -22,7 +22,7 @@ DisableWelcomePage=no
 PrivilegesRequired=lowest
 AllowNoIcons=yes
 OutputDir=..\dist
-OutputBaseFilename=ShiftsView-1.0.0-Setup
+OutputBaseFilename=ShiftsView-1.0.1-Setup
 SetupIconFile=..\src\ShiftsView\Assets\app.ico
 UninstallDisplayIcon={app}\{#MyAppExeName}
 UninstallDisplayName={#MyAppName}
@@ -35,8 +35,8 @@ CloseApplications=yes
 RestartApplications=no
 SetupLogging=yes
 LanguageDetectionMethod=uilanguage
-VersionInfoVersion=1.0.0.0
-VersionInfoProductVersion=1.0.0
+VersionInfoVersion=1.0.1.0
+VersionInfoProductVersion=1.0.1
 VersionInfoProductName={#MyAppName}
 VersionInfoDescription=Смены — под кем открывать смену
 VersionInfoCompany={#MyAppPublisher}

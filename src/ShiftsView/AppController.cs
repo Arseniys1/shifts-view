@@ -17,6 +17,7 @@ namespace ShiftsView
         private readonly NotifyIcon _tray;
         private readonly ContextMenuStrip _menu;
         private SettingsForm _settingsForm;
+        private ScheduleForm _scheduleForm;
         private bool _exiting;
 
         public AppController(SettingsStore store, AppSettings settings)
@@ -26,6 +27,7 @@ namespace ShiftsView
 
             _widget = new WidgetForm(_settings);
             _widget.ShowSettingsRequested += (sender, args) => ShowSettings();
+            _widget.ShowScheduleRequested += (sender, args) => ShowSchedule();
             _widget.PositionChanged += WidgetOnPositionChanged;
             _widget.ScheduleChanged += (sender, args) => UpdateTrayText();
 
@@ -66,6 +68,9 @@ namespace ShiftsView
         private ContextMenuStrip BuildMenu()
         {
             var menu = new ContextMenuStrip();
+            var scheduleItem = new ToolStripMenuItem("График работы", null, (sender, args) => ShowSchedule());
+            menu.Items.Add(scheduleItem);
+
             var settingsItem = new ToolStripMenuItem("Открыть настройки…");
             settingsItem.Font = new Font(menu.Font, FontStyle.Bold);
             settingsItem.Click += (sender, args) => ShowSettings();
@@ -142,6 +147,7 @@ namespace ShiftsView
             }
 
             _widget.ApplySettings(_settings);
+            RefreshScheduleWindow();
             UpdateTrayText();
             Logger.Info("Точка этого компьютера: " + store.Name);
         }
@@ -237,6 +243,7 @@ namespace ShiftsView
             _settings = form.Result;
             ApplyAutoStart(form.AutoStartEnabled);
             _widget.ApplySettings(_settings);
+            RefreshScheduleWindow();
             UpdateTrayText();
             Logger.Info("Настройки сохранены.");
         }
@@ -271,6 +278,79 @@ namespace ShiftsView
             {
                 NativeMethods.KeepOnTop(_widget.Handle);
             }
+        }
+
+        private void ShowSchedule()
+        {
+            if (_exiting)
+            {
+                return;
+            }
+
+            if (_scheduleForm != null && _scheduleForm.IsDisposed)
+            {
+                _scheduleForm = null;
+            }
+
+            if (_scheduleForm != null)
+            {
+                if (_scheduleForm.WindowState == FormWindowState.Minimized)
+                {
+                    _scheduleForm.WindowState = FormWindowState.Normal;
+                }
+                if (!_scheduleForm.Visible)
+                {
+                    _scheduleForm.Show();
+                }
+                _scheduleForm.RefreshSchedule(_settings);
+                _scheduleForm.Activate();
+                _scheduleForm.BringToFront();
+                return;
+            }
+
+            try
+            {
+                if (!_widget.Visible)
+                {
+                    _widget.Show();
+                    _widget.Relayout();
+                }
+
+                var form = new ScheduleForm(_settings);
+                form.FormClosed += ScheduleFormOnClosed;
+                _scheduleForm = form;
+
+                form.Show();
+                form.Activate();
+                form.BringToFront();
+                Logger.Info("Открыт график работы.");
+            }
+            catch (Exception ex)
+            {
+                _scheduleForm = null;
+                Logger.Error("Ошибка в окне графика.", ex);
+                MessageBox.Show("Не удалось открыть график:" + Environment.NewLine + ex.Message,
+                    "Смены", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+        }
+
+        private void RefreshScheduleWindow()
+        {
+            if (_scheduleForm != null && !_scheduleForm.IsDisposed)
+            {
+                _scheduleForm.RefreshSchedule(_settings);
+            }
+        }
+
+        private void ScheduleFormOnClosed(object sender, EventArgs e)
+        {
+            var form = sender as ScheduleForm;
+            if (form != null)
+            {
+                form.FormClosed -= ScheduleFormOnClosed;
+            }
+
+            _scheduleForm = null;
         }
 
         private void ApplyAutoStart(bool enabled)
@@ -348,6 +428,7 @@ namespace ShiftsView
         {
             _widget.RefreshSchedule();
             _widget.Relayout();
+            RefreshScheduleWindow();
             UpdateTrayText();
         }
 
@@ -381,6 +462,11 @@ namespace ShiftsView
                 _settingsForm.Close();
             }
 
+            if (_scheduleForm != null && !_scheduleForm.IsDisposed)
+            {
+                _scheduleForm.Close();
+            }
+
             string error;
             _store.Save(_settings, out error);
             Logger.Info("Выход.");
@@ -395,6 +481,13 @@ namespace ShiftsView
                 _settingsForm.FormClosed -= SettingsFormOnClosed;
                 _settingsForm.Dispose();
                 _settingsForm = null;
+            }
+
+            if (_scheduleForm != null && !_scheduleForm.IsDisposed)
+            {
+                _scheduleForm.FormClosed -= ScheduleFormOnClosed;
+                _scheduleForm.Dispose();
+                _scheduleForm = null;
             }
 
             if (_tray != null)

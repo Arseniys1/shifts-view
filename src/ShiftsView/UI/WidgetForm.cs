@@ -72,6 +72,8 @@ namespace ShiftsView.UI
 
         public event EventHandler ShowSettingsRequested;
 
+        public event EventHandler ShowScheduleRequested;
+
         public event EventHandler PositionChanged;
 
         public event EventHandler ScheduleChanged;
@@ -600,6 +602,11 @@ namespace ShiftsView.UI
             Capture = false;
             if (!_moved)
             {
+                var scheduleHandler = ShowScheduleRequested;
+                if (scheduleHandler != null)
+                {
+                    scheduleHandler(this, EventArgs.Empty);
+                }
                 return;
             }
 
@@ -622,24 +629,9 @@ namespace ShiftsView.UI
 
         protected override void OnMouseDoubleClick(MouseEventArgs e)
         {
+            // Левый щелчок открывает график, правый — меню. Двойной щелчок
+            // не должен открывать настройки.
             base.OnMouseDoubleClick(e);
-            if (e.Button != MouseButtons.Left || _moved)
-            {
-                return;
-            }
-
-            var handler = ShowSettingsRequested;
-            if (handler != null)
-            {
-                handler(this, EventArgs.Empty);
-                return;
-            }
-
-            var menu = ContextMenuStrip;
-            if (menu != null && menu.Items.Count > 0)
-            {
-                menu.Show(this, new Point(0, Height));
-            }
         }
 
         protected override void OnMouseEnter(EventArgs e)

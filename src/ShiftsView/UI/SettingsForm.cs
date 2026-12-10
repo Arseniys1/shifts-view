@@ -496,7 +496,7 @@ namespace ShiftsView.UI
             }, 0, 0);
             themeRow.Controls.Add(_theme, 1, 0);
 
-            _resetPosition = MakeButton("Прикрепить к панели задач", (sender, args) =>
+            _resetPosition = MakeButton("Вернуть на место", (sender, args) =>
             {
                 _draft.Window.CustomPosition = false;
                 _draft.Window.X = -1;

@@ -25,6 +25,8 @@ namespace ShiftsView.UI
 
         private readonly Timer _refreshTimer = new Timer();
         private readonly Timer _topMostTimer = new Timer();
+        private IntPtr _foregroundHook;
+        private NativeMethods.WinEventDelegate _foregroundHookDelegate;
 
         private readonly Font _badgeFont = new Font("Segoe UI", 11.5f, FontStyle.Bold, GraphicsUnit.Point);
         private readonly Font _storeFont = new Font("Segoe UI", 9.5f, FontStyle.Bold, GraphicsUnit.Point);
@@ -40,6 +42,7 @@ namespace ShiftsView.UI
         private Point _formStart;
         private bool _hover;
         private int _dpi = 96;
+        private bool _taskbarPromoted;
 
         public WidgetForm(AppSettings settings)
         {
@@ -63,7 +66,7 @@ namespace ShiftsView.UI
             _refreshTimer.Interval = 30000;
             _refreshTimer.Tick += RefreshTimerOnTick;
 
-            _topMostTimer.Interval = 3000;
+            _topMostTimer.Interval = 200;
             _topMostTimer.Tick += TopMostTimerOnTick;
         }
 
@@ -167,23 +170,39 @@ namespace ShiftsView.UI
             int height = Scale(46);
 
             var window = _settings.Window;
+            var taskbar = NativeMethods.GetTaskbar();
+            bool promoted = NativeMethods.IsTaskbarInHighBand();
+            _taskbarPromoted = promoted;
+
             if (window.CustomPosition)
             {
                 var custom = new Rectangle(window.X, window.Y, width, height);
+                if (promoted && taskbar.IsVisible && taskbar.IsHorizontal)
+                {
+                    if (taskbar.Edge == TaskbarEdge.Bottom && custom.Bottom > taskbar.Bounds.Top)
+                    {
+                        custom.Y = taskbar.Bounds.Top - custom.Height - Scale(5);
+                    }
+                    else if (taskbar.Edge == TaskbarEdge.Top && custom.Top < taskbar.Bounds.Bottom)
+                    {
+                        custom.Y = taskbar.Bounds.Bottom + Scale(5);
+                    }
+                }
+
                 return ClampToVirtualScreen(custom);
             }
 
-            var taskbar = NativeMethods.GetTaskbar();
-            if (taskbar.IsVisible && taskbar.IsHorizontal && !TopMost)
+            if (taskbar.IsVisible && taskbar.IsHorizontal && (!TopMost || promoted))
             {
-                // Без режима «поверх всех» окно ставим над панелью задач,
-                // иначе панель задач его перекроет.
-                var area = Screen.FromRectangle(taskbar.Bounds).WorkingArea;
-                return new Rectangle(
-                    area.Right - width - Scale(12),
-                    area.Bottom - height - Scale(12),
-                    width,
-                    height);
+                // Панель задач в Windows 8+ может уйти в системную Z-полосу выше
+                // обычных topmost-окон (например, после открытия Пуска). В этом
+                // случае ставим виджет над панелью, иначе он исчезнет под ней.
+                int aboveHeight = Scale(38);
+                int y = taskbar.Edge == TaskbarEdge.Bottom
+                    ? taskbar.Bounds.Top - aboveHeight - Scale(5)
+                    : taskbar.Bounds.Bottom + Scale(5);
+                int x = taskbar.Bounds.Right - width - Scale(12);
+                return ClampToVirtualScreen(new Rectangle(x, y, width, aboveHeight));
             }
 
             if (taskbar.IsVisible && taskbar.IsHorizontal)
@@ -252,6 +271,21 @@ namespace ShiftsView.UI
             Relayout();
             _refreshTimer.Start();
             _topMostTimer.Start();
+
+            _foregroundHookDelegate = ForegroundChanged;
+            _foregroundHook = NativeMethods.SetWinEventHook(
+                NativeMethods.EVENT_SYSTEM_FOREGROUND,
+                NativeMethods.EVENT_SYSTEM_FOREGROUND,
+                IntPtr.Zero,
+                _foregroundHookDelegate,
+                0,
+                0,
+                NativeMethods.WINEVENT_OUTOFCONTEXT | NativeMethods.WINEVENT_SKIPOWNPROCESS);
+            if (_foregroundHook == IntPtr.Zero)
+            {
+                Logger.Info("Не удалось установить перехват смены активного окна.");
+            }
+
             Logger.Info("Виджет запущен: " + DescribeShift());
         }
 
@@ -266,6 +300,7 @@ namespace ShiftsView.UI
 
             _refreshTimer.Stop();
             _topMostTimer.Stop();
+            UnhookForeground();
             base.OnFormClosing(e);
         }
 
@@ -446,12 +481,76 @@ namespace ShiftsView.UI
                 return;
             }
 
+            if (NativeMethods.IsTaskbarInHighBand() != _taskbarPromoted)
+            {
+                Relayout();
+                return;
+            }
+
+            KeepAboveTaskbar();
+        }
+
+        private void ForegroundChanged(
+            IntPtr hook,
+            uint eventType,
+            IntPtr hwnd,
+            int idObject,
+            int idChild,
+            uint thread,
+            uint time)
+        {
+            if (IsDisposed || !IsHandleCreated || hwnd == Handle)
+            {
+                return;
+            }
+
+            if (InvokeRequired)
+            {
+                BeginInvokeSafe(OnForegroundChanged);
+                return;
+            }
+
+            OnForegroundChanged();
+        }
+
+        private void OnForegroundChanged()
+        {
+            if (IsDisposed || !IsHandleCreated)
+            {
+                return;
+            }
+
+            if (NativeMethods.IsTaskbarInHighBand() != _taskbarPromoted)
+            {
+                Relayout();
+            }
+
+            KeepAboveTaskbar();
+        }
+
+        private void KeepAboveTaskbar()
+        {
+            if (!TopMost || !Visible || IsDisposed || !IsHandleCreated)
+            {
+                return;
+            }
+
             var center = new Point(Left + Width / 2, Top + Height / 2);
-            IntPtr window = NativeMethods.WindowFromPoint(center);
-            if (window != Handle)
+            if (NativeMethods.WindowFromPoint(center) != Handle)
             {
                 NativeMethods.KeepOnTop(Handle);
             }
+        }
+
+        private void UnhookForeground()
+        {
+            if (_foregroundHook != IntPtr.Zero)
+            {
+                NativeMethods.UnhookWinEvent(_foregroundHook);
+                _foregroundHook = IntPtr.Zero;
+            }
+
+            _foregroundHookDelegate = null;
         }
 
         protected override void OnMouseDown(MouseEventArgs e)
@@ -505,6 +604,12 @@ namespace ShiftsView.UI
             }
 
             _settings.Window.CustomPosition = true;
+            _settings.Window.X = Left;
+            _settings.Window.Y = Top;
+
+            // Если панель задач ушла в системную Z-полосу, не даём утащить
+            // виджет под неё.
+            Relayout();
             _settings.Window.X = Left;
             _settings.Window.Y = Top;
 
@@ -640,6 +745,7 @@ namespace ShiftsView.UI
         {
             if (disposing)
             {
+                UnhookForeground();
                 _refreshTimer.Dispose();
                 _topMostTimer.Dispose();
                 _badgeFont.Dispose();

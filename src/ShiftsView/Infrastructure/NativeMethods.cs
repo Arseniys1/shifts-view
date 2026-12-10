@@ -43,6 +43,19 @@ namespace ShiftsView.Infrastructure
         public const int SWP_NOACTIVATE = 0x0010;
         public const int SWP_SHOWWINDOW = 0x0040;
 
+        public const uint EVENT_SYSTEM_FOREGROUND = 0x0003;
+        public const uint WINEVENT_OUTOFCONTEXT = 0x0000;
+        public const uint WINEVENT_SKIPOWNPROCESS = 0x0002;
+
+        public delegate void WinEventDelegate(
+            IntPtr hWinEventHook,
+            uint eventType,
+            IntPtr hwnd,
+            int idObject,
+            int idChild,
+            uint dwEventThread,
+            uint dwmsEventTime);
+
         private static readonly IntPtr HwndTopMost = new IntPtr(-1);
 
         public static readonly int ShowSettingsMessage =
@@ -71,6 +84,22 @@ namespace ShiftsView.Infrastructure
 
         [DllImport("user32.dll", SetLastError = true)]
         public static extern bool PostMessage(IntPtr hwnd, int message, IntPtr wParam, IntPtr lParam);
+
+        [DllImport("user32.dll")]
+        public static extern IntPtr SetWinEventHook(
+            uint eventMin,
+            uint eventMax,
+            IntPtr hmodWinEventProc,
+            WinEventDelegate lpfnWinEventProc,
+            uint idProcess,
+            uint idThread,
+            uint dwFlags);
+
+        [DllImport("user32.dll")]
+        public static extern bool UnhookWinEvent(IntPtr hWinEventHook);
+
+        [DllImport("user32.dll", SetLastError = true)]
+        public static extern bool GetWindowBand(IntPtr hWnd, out uint band);
 
         [StructLayout(LayoutKind.Sequential)]
         public struct Rect
@@ -105,6 +134,38 @@ namespace ShiftsView.Infrastructure
             PostMessage(target, ShowSettingsMessage, IntPtr.Zero, IntPtr.Zero);
         }
 
+        /// <summary>
+        /// Windows 8+ держит часть системных окон (панель задач после открытия Пуска)
+        /// в отдельных Z-полосах выше обычных topmost-окон. Узнаём, поднялась ли панель.
+        /// </summary>
+        public static bool IsTaskbarInHighBand()
+        {
+            try
+            {
+                IntPtr taskbar = FindWindow("Shell_TrayWnd", null);
+                if (taskbar == IntPtr.Zero)
+                {
+                    return false;
+                }
+
+                uint band;
+                if (!GetWindowBand(taskbar, out band))
+                {
+                    return false;
+                }
+
+                return band > 1;
+            }
+            catch (EntryPointNotFoundException)
+            {
+                return false;
+            }
+            catch (DllNotFoundException)
+            {
+                return false;
+            }
+        }
+
         public static TaskbarInfo GetTaskbar()
         {
             var info = new TaskbarInfo
@@ -137,15 +198,49 @@ namespace ShiftsView.Infrastructure
 
             if (bounds.Width >= bounds.Height)
             {
-                info.Edge = bounds.Top >= screen.Bounds.Bottom - bounds.Height / 2
-                    ? TaskbarEdge.Bottom
-                    : TaskbarEdge.Top;
+                if (bounds.Bottom >= screen.Bounds.Bottom - 4)
+                {
+                    info.Edge = TaskbarEdge.Bottom;
+                }
+                else if (bounds.Top <= screen.Bounds.Top + 4)
+                {
+                    info.Edge = TaskbarEdge.Top;
+                }
+                else if (screen.WorkingArea.Bottom <= bounds.Top)
+                {
+                    info.Edge = TaskbarEdge.Bottom;
+                }
+                else if (screen.WorkingArea.Top >= bounds.Bottom)
+                {
+                    info.Edge = TaskbarEdge.Top;
+                }
+                else
+                {
+                    info.Edge = TaskbarEdge.Bottom;
+                }
             }
             else
             {
-                info.Edge = bounds.Left >= screen.Bounds.Right - bounds.Width / 2
-                    ? TaskbarEdge.Right
-                    : TaskbarEdge.Left;
+                if (bounds.Right >= screen.Bounds.Right - 4)
+                {
+                    info.Edge = TaskbarEdge.Right;
+                }
+                else if (bounds.Left <= screen.Bounds.Left + 4)
+                {
+                    info.Edge = TaskbarEdge.Left;
+                }
+                else if (screen.WorkingArea.Right <= bounds.Left)
+                {
+                    info.Edge = TaskbarEdge.Right;
+                }
+                else if (screen.WorkingArea.Left >= bounds.Right)
+                {
+                    info.Edge = TaskbarEdge.Left;
+                }
+                else
+                {
+                    info.Edge = TaskbarEdge.Right;
+                }
             }
 
             IntPtr tray = FindWindowEx(taskbar, IntPtr.Zero, "TrayNotifyWnd", null);

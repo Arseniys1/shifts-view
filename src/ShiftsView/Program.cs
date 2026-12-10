@@ -17,6 +17,8 @@ namespace ShiftsView
         {
             bool openSettings = args != null && args.Any(a =>
                 string.Equals(a, "--settings", StringComparison.OrdinalIgnoreCase));
+            bool autoStart = args != null && args.Any(a =>
+                string.Equals(a, "--autostart", StringComparison.OrdinalIgnoreCase));
 
             using (var mutex = new Mutex(true, MutexName, out bool createdNew))
             {
@@ -68,7 +70,8 @@ namespace ShiftsView
                     MessageBox.Show(load.Warning, "Смены", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 }
 
-                bool shouldOpenSettings = openSettings || (load != null && load.Created);
+                bool shouldOpenSettings = openSettings ||
+                                          (load != null && load.Created && !autoStart);
                 using (var controller = new AppController(store, settings))
                 {
                     controller.Run(shouldOpenSettings);

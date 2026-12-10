@@ -42,7 +42,6 @@ namespace ShiftsView.UI
         private Point _formStart;
         private bool _hover;
         private int _dpi = 96;
-        private bool _taskbarPromoted;
 
         public WidgetForm(AppSettings settings)
         {
@@ -172,33 +171,15 @@ namespace ShiftsView.UI
             int height = Scale(46);
 
             var window = _settings.Window;
-            var taskbar = NativeMethods.GetTaskbar();
-            bool promoted = NativeMethods.IsTaskbarInHighBand();
-            _taskbarPromoted = promoted;
-
             if (window.CustomPosition)
             {
-                var custom = new Rectangle(window.X, window.Y, width, height);
-                if (promoted && taskbar.IsVisible && taskbar.IsHorizontal)
-                {
-                    if (taskbar.Edge == TaskbarEdge.Bottom && custom.Bottom > taskbar.Bounds.Top)
-                    {
-                        custom.Y = taskbar.Bounds.Top - custom.Height - Scale(5);
-                    }
-                    else if (taskbar.Edge == TaskbarEdge.Top && custom.Top < taskbar.Bounds.Bottom)
-                    {
-                        custom.Y = taskbar.Bounds.Bottom + Scale(5);
-                    }
-                }
-
-                return ClampToVirtualScreen(custom);
+                return ClampToVirtualScreen(new Rectangle(window.X, window.Y, width, height));
             }
 
-            if (taskbar.IsVisible && taskbar.IsHorizontal && (!TopMost || promoted))
+            var taskbar = NativeMethods.GetTaskbar();
+            if (taskbar.IsVisible && taskbar.IsHorizontal && !TopMost)
             {
-                // Панель задач в Windows 8+ может уйти в системную Z-полосу выше
-                // обычных topmost-окон (например, после открытия Пуска). В этом
-                // случае ставим виджет над панелью, иначе он исчезнет под ней.
+                // Без режима «поверх всех» окно ставим над панелью задач.
                 int aboveHeight = Scale(38);
                 int y = taskbar.Edge == TaskbarEdge.Bottom
                     ? taskbar.Bounds.Top - aboveHeight - Scale(5)
@@ -484,12 +465,6 @@ namespace ShiftsView.UI
                 return;
             }
 
-            if (NativeMethods.IsTaskbarInHighBand() != _taskbarPromoted)
-            {
-                Relayout();
-                return;
-            }
-
             KeepAboveTaskbar();
         }
 
@@ -509,23 +484,8 @@ namespace ShiftsView.UI
 
             if (InvokeRequired)
             {
-                BeginInvokeSafe(OnForegroundChanged);
+                BeginInvokeSafe(KeepAboveTaskbar);
                 return;
-            }
-
-            OnForegroundChanged();
-        }
-
-        private void OnForegroundChanged()
-        {
-            if (IsDisposed || !IsHandleCreated)
-            {
-                return;
-            }
-
-            if (NativeMethods.IsTaskbarInHighBand() != _taskbarPromoted)
-            {
-                Relayout();
             }
 
             KeepAboveTaskbar();

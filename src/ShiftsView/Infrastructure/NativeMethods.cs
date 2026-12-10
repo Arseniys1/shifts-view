@@ -98,9 +98,6 @@ namespace ShiftsView.Infrastructure
         [DllImport("user32.dll")]
         public static extern bool UnhookWinEvent(IntPtr hWinEventHook);
 
-        [DllImport("user32.dll", SetLastError = true)]
-        public static extern bool GetWindowBand(IntPtr hWnd, out uint band);
-
         [StructLayout(LayoutKind.Sequential)]
         public struct Rect
         {
@@ -132,38 +129,6 @@ namespace ShiftsView.Infrastructure
             }
 
             PostMessage(target, ShowSettingsMessage, IntPtr.Zero, IntPtr.Zero);
-        }
-
-        /// <summary>
-        /// Windows 8+ держит часть системных окон (панель задач после открытия Пуска)
-        /// в отдельных Z-полосах выше обычных topmost-окон. Узнаём, поднялась ли панель.
-        /// </summary>
-        public static bool IsTaskbarInHighBand()
-        {
-            try
-            {
-                IntPtr taskbar = FindWindow("Shell_TrayWnd", null);
-                if (taskbar == IntPtr.Zero)
-                {
-                    return false;
-                }
-
-                uint band;
-                if (!GetWindowBand(taskbar, out band))
-                {
-                    return false;
-                }
-
-                return band > 1;
-            }
-            catch (EntryPointNotFoundException)
-            {
-                return false;
-            }
-            catch (DllNotFoundException)
-            {
-                return false;
-            }
         }
 
         public static TaskbarInfo GetTaskbar()

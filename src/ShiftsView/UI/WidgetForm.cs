@@ -73,9 +73,6 @@ namespace ShiftsView.UI
 
         public event EventHandler ScheduleChanged;
 
-        /// <summary>Пока открыт диалог настроек, не поднимаем виджет поверх него.</summary>
-        public bool SuppressTopMost { get; set; }
-
         public bool AllowClose { get; set; }
 
         public StoreShift CurrentShift
@@ -439,7 +436,7 @@ namespace ShiftsView.UI
 
         private void TopMostTimerOnTick(object sender, EventArgs e)
         {
-            if (!TopMost || !Visible || SuppressTopMost || IsDisposed || !IsHandleCreated)
+            if (!TopMost || !Visible || IsDisposed || !IsHandleCreated)
             {
                 return;
             }

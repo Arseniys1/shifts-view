@@ -69,7 +69,8 @@ namespace ShiftsView.UI
             ClientSize = new Size(1000, 660);
             MinimumSize = new Size(800, 540);
             MaximizeBox = false;
-            MinimizeBox = false;
+            MinimizeBox = true;
+            TopMost = false;
             ShowInTaskbar = true;
             Font = new Font("Segoe UI", 9f, FontStyle.Regular, GraphicsUnit.Point);
             AutoScaleMode = AutoScaleMode.Dpi;
@@ -85,6 +86,9 @@ namespace ShiftsView.UI
         public AppSettings Result { get; private set; }
 
         public bool AutoStartEnabled { get; private set; }
+
+        /// <summary>Настройки сохранены и записаны в файл. Окно остаётся обычным, не поверх других окон.</summary>
+        public event EventHandler SettingsSaved;
 
         protected override void OnLoad(EventArgs e)
         {
@@ -452,7 +456,7 @@ namespace ShiftsView.UI
 
             _topMost = new CheckBox
             {
-                Text = "Держать окно поверх панели задач и остальных окон",
+                Text = "Держать виджет поверх панели задач и остальных окон",
                 AutoSize = true,
                 Margin = new Padding(0, 0, 0, 8)
             };
@@ -587,9 +591,16 @@ namespace ShiftsView.UI
                 Margin = new Padding(0, 0, 0, 8)
             };
 
+            var versionText = Application.ProductVersion;
+            int plusIndex = versionText.IndexOf('+');
+            if (plusIndex >= 0)
+            {
+                versionText = versionText.Substring(0, plusIndex);
+            }
+
             var version = new Label
             {
-                Text = "Смены, версия " + Application.ProductVersion + " · .NET Framework 4.8",
+                Text = "Смены, версия " + versionText + " · .NET Framework 4.8",
                 AutoSize = true,
                 ForeColor = MutedColor,
                 Dock = DockStyle.Top,
@@ -663,9 +674,18 @@ namespace ShiftsView.UI
                 Text = "Отмена",
                 AutoSize = true,
                 MinimumSize = new Size(100, 30),
-                DialogResult = DialogResult.Cancel,
                 Margin = new Padding(6, 4, 0, 4)
             };
+            cancelButton.Click += (sender, args) => Close();
+
+            var hideButton = new Button
+            {
+                Text = "Скрыть",
+                AutoSize = true,
+                MinimumSize = new Size(90, 30),
+                Margin = new Padding(6, 4, 0, 4)
+            };
+            hideButton.Click += (sender, args) => WindowState = FormWindowState.Minimized;
 
             var buttons = new FlowLayoutPanel
             {
@@ -677,6 +697,7 @@ namespace ShiftsView.UI
             };
             buttons.Controls.Add(cancelButton);
             buttons.Controls.Add(okButton);
+            buttons.Controls.Add(hideButton);
 
             var bar = new TableLayoutPanel
             {
@@ -1301,7 +1322,13 @@ namespace ShiftsView.UI
 
             AutoStartEnabled = _autoStart.Checked;
             Result = settings;
-            DialogResult = DialogResult.OK;
+
+            var handler = SettingsSaved;
+            if (handler != null)
+            {
+                handler(this, EventArgs.Empty);
+            }
+
             Close();
         }
 

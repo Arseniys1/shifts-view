@@ -16,7 +16,7 @@ namespace ShiftsView
         private readonly WidgetForm _widget;
         private readonly NotifyIcon _tray;
         private readonly ContextMenuStrip _menu;
-        private bool _settingsOpen;
+        private SettingsForm _settingsForm;
         private bool _exiting;
 
         public AppController(SettingsStore store, AppSettings settings)
@@ -174,13 +174,31 @@ namespace ShiftsView
 
         private void ShowSettings()
         {
-            if (_settingsOpen || _exiting)
+            if (_exiting)
             {
                 return;
             }
 
-            _settingsOpen = true;
-            _widget.SuppressTopMost = true;
+            if (_settingsForm != null && _settingsForm.IsDisposed)
+            {
+                _settingsForm = null;
+            }
+
+            if (_settingsForm != null)
+            {
+                if (_settingsForm.WindowState == FormWindowState.Minimized)
+                {
+                    _settingsForm.WindowState = FormWindowState.Normal;
+                }
+                if (!_settingsForm.Visible)
+                {
+                    _settingsForm.Show();
+                }
+                _settingsForm.Activate();
+                _settingsForm.BringToFront();
+                return;
+            }
+
             try
             {
                 if (!_widget.Visible)
@@ -189,35 +207,69 @@ namespace ShiftsView
                     _widget.Relayout();
                 }
 
-                bool autoStartEnabled = AutoStart.IsEnabled();
-                using (var dialog = new SettingsForm(_settings, _store, autoStartEnabled))
-                {
-                    var owner = _widget.Visible ? (IWin32Window)_widget : null;
-                    var result = owner == null ? dialog.ShowDialog() : dialog.ShowDialog(owner);
-                    if (result == DialogResult.OK && dialog.Result != null)
-                    {
-                        _settings = dialog.Result;
-                        ApplyAutoStart(dialog.AutoStartEnabled);
-                        _widget.ApplySettings(_settings);
-                        UpdateTrayText();
-                        Logger.Info("Настройки сохранены.");
-                    }
-                }
+                var form = new SettingsForm(_settings, _store, AutoStart.IsEnabled());
+                form.SettingsSaved += SettingsFormOnSaved;
+                form.FormClosed += SettingsFormOnClosed;
+                form.Resize += SettingsFormOnResize;
+                _settingsForm = form;
+
+                form.Show();
+                form.Activate();
+                form.BringToFront();
             }
             catch (Exception ex)
             {
+                _settingsForm = null;
                 Logger.Error("Ошибка в окне настроек.", ex);
                 MessageBox.Show("Не удалось открыть настройки:" + Environment.NewLine + ex.Message,
                     "Смены", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
-            finally
+        }
+
+        private void SettingsFormOnSaved(object sender, EventArgs e)
+        {
+            var form = sender as SettingsForm;
+            if (form == null || form.Result == null)
             {
-                _settingsOpen = false;
-                _widget.SuppressTopMost = false;
-                if (_widget.Visible && _widget.TopMost && _widget.IsHandleCreated)
-                {
-                    NativeMethods.KeepOnTop(_widget.Handle);
-                }
+                return;
+            }
+
+            _settings = form.Result;
+            ApplyAutoStart(form.AutoStartEnabled);
+            _widget.ApplySettings(_settings);
+            UpdateTrayText();
+            Logger.Info("Настройки сохранены.");
+        }
+
+        private void SettingsFormOnClosed(object sender, EventArgs e)
+        {
+            var form = sender as SettingsForm;
+            if (form != null)
+            {
+                form.SettingsSaved -= SettingsFormOnSaved;
+                form.FormClosed -= SettingsFormOnClosed;
+                form.Resize -= SettingsFormOnResize;
+            }
+
+            _settingsForm = null;
+            if (_widget.Visible && _widget.TopMost && _widget.IsHandleCreated)
+            {
+                NativeMethods.KeepOnTop(_widget.Handle);
+            }
+        }
+
+        private void SettingsFormOnResize(object sender, EventArgs e)
+        {
+            var form = sender as SettingsForm;
+            if (form == null || form.WindowState != FormWindowState.Minimized)
+            {
+                return;
+            }
+
+            // Свёрнутое окно настроек не должно прятать виджет за панелью задач.
+            if (_widget.Visible && _widget.TopMost && _widget.IsHandleCreated)
+            {
+                NativeMethods.KeepOnTop(_widget.Handle);
             }
         }
 
@@ -323,6 +375,12 @@ namespace ShiftsView
             }
 
             _exiting = true;
+
+            if (_settingsForm != null && !_settingsForm.IsDisposed)
+            {
+                _settingsForm.Close();
+            }
+
             string error;
             _store.Save(_settings, out error);
             Logger.Info("Выход.");
@@ -331,6 +389,14 @@ namespace ShiftsView
 
         public void Dispose()
         {
+            if (_settingsForm != null && !_settingsForm.IsDisposed)
+            {
+                _settingsForm.SettingsSaved -= SettingsFormOnSaved;
+                _settingsForm.FormClosed -= SettingsFormOnClosed;
+                _settingsForm.Dispose();
+                _settingsForm = null;
+            }
+
             if (_tray != null)
             {
                 _tray.Visible = false;
